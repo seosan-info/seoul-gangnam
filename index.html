@@ -4887,7 +4887,7 @@ function ensureMap(){
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 18, attribution: '© OpenStreetMap'
   }).addTo(_map);
-  _map.setView([36.784, 126.452], 11);
+  _map.setView([37.5172, 127.0473], 12);   /* 강남구청 */
   setTimeout(() => { if (_map) _map.invalidateSize(); }, 120);
   return _map;
 }
