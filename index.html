@@ -2684,17 +2684,28 @@ function subwayCard(){
   </section>`;
 }
 
+/* 서울 시내버스는 국토부 TAGO 정류장·도착정보가 제공되지 않는다(2026-12-13 확인).
+   정류장별 실시간 도착은 서울시 버스정보·카카오맵에서 확인하도록 안내한다. */
+const SEOUL_NO_TAGO = true;
+function seoulBusNote(){
+  return `<section class="xcard"><div class="xh2" role="heading" aria-level="2">🚌 실시간 도착정보는 서울시 버스정보에서</div>
+    <p class="nstop-guide" style="margin:0">서울 시내버스는 국토교통부 TAGO에 등록되지 않아 이 페이지에서 정류장별 실시간 도착을 보여주지 않습니다. 아래에서 바로 확인할 수 있어요.</p>
+    <div class="acts" style="margin-top:10px">
+      <a class="btn solid" href="https://bus.seoul.go.kr" target="_blank" rel="noopener">서울시 버스정보</a>
+      <a class="btn" href="https://map.kakao.com/?map_type=TYPE_MAP&mode=bus&urlLevel=10&urlX=506616&urlY=1110844" target="_blank" rel="noopener">카카오맵 버스</a>
+    </div></section>`;
+}
 function renderCity(){
   const rows = BUS.city || [];
   el.count.innerHTML = `<span class="where">강남 버스</span> <b>${rows.length}</b>개 노선을 정리했습니다`;
   const cards = rows.map(cityRouteCard).join('');
-  el.list.innerHTML = nsShell()
+  el.list.innerHTML = seoulBusNote()
     + `<h2 class="grp" style="--tint:#e8f1f6;--c:#2f6b8f"><span class="gi">${svg('bus')}</span>강남 버스 ${rows.length}개 노선<span class="gn">첫차 · 막차</span><span class="rule"></span></h2>`
     + `<p class="nstop-guide" style="margin:0 0 10px">${B_NOTE_CITY}</p>`
     + `<div class="grid">${cards}</div>`
     + subwayCard()
     + `<p class="nstop-upd" style="margin-top:14px">출처 · ${B_SRC_CITY}</p>`;
-  nstopBind();
+  if (!SEOUL_NO_TAGO) nstopBind();
 }
 
 /* ── 강남터미널 출발 노선: 검색 · 시간대/종류 필터 · 카드 ───────────── */
