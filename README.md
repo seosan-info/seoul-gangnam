@@ -25,7 +25,7 @@
 
 - `index.html` — 빌드 산출물(데이터 내장, 약 5.2MB)
 - `index.template.html` — 템플릿(`const DATA = __DATA__;`, `const BUS = …`)
-- `guide/` — 정적 SEO 페이지 24개(`/guide/` 9쪽 + 동별 14쪽 + `/guide/dong/`), `sitemap.xml`
+- `guide/` — 정적 SEO 페이지 19개(`/guide/` 9쪽 + 동별 9쪽 + `/guide/dong/` 통합 현황 5개 동), `sitemap.xml`
 - `banner.jpg` · `og.jpg` — 강남 도심(코엑스·봉은사·한강) 수채화풍 일러스트(생성 이미지)
 - `sw.js` · `manifest.json` · 아이콘 — 홈 화면 추가용
 - `tools/gen_guide.py` — `index.html`의 `DATA`를 읽어 `guide/`와 `sitemap.xml`을 다시 만든다
@@ -50,6 +50,11 @@ python3 tools/gen_guide.py                   # → guide/ · sitemap.xml
 LD_LIBRARY_PATH=/workspace/work/libs2:/workspace/work/_libs/usr/lib/x86_64-linux-gnu \
   python3 build/verify.py                    # 384/390px · 9탭 · 가이드 · 위치 팝업
 ```
+
+## 동별 페이지 기준
+
+인구 3만 미만이거나 병의원·약국이 5곳 미만인 동네(압구정동·청담동·수서동·율현동·자곡동)는 개별 페이지를 만들지 않고
+`/guide/dong/`의 **통합 현황**에 수록 내용을 함께 보여줍니다. 인구는 행정안전부 주민등록 인구통계 2026년 11월 기준입니다.
 
 ## 원칙
 

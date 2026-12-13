@@ -441,6 +441,8 @@ class Site:
         self.tabs = self._tab_counts()
         self.dong_of = {}
         self.dongs = OrderedDict()
+        self.dong_group = (self.data.get("meta") or {}).get("dong_group") or {}
+        self.dong_grouped = OrderedDict()
         self._build_dongs()
 
     # ── 동·읍·면별 색인
@@ -495,6 +497,15 @@ class Site:
             (n, d) for n, d in raw.items()
             if len(d["places"]) + len(d["parks"]) + len(d["trips"]) >= DONG_MIN_ITEMS
         )
+        # 인구 3만 미만·병의원 5곳 미만 동은 개별 페이지 없이 /guide/dong/ 통합 현황으로 묶는다.
+        if self.dong_group:
+            keep = OrderedDict()
+            for n, d in dongs.items():
+                if n in self.dong_group:
+                    self.dong_grouped[n] = d
+                else:
+                    keep[n] = d
+            dongs = keep
         # 할인 매장 배정 — 지점 이름·주소에 동·읍·면 이름이 분면하게 나오는 경우만
         stems = {}
         for nm in dongs:
@@ -1079,6 +1090,28 @@ def build_kids_page(site: Site, tabs: list):
     if not items:
         body.append('<p class="note">이 사이트에는 해당 자료가 아직 없습니다.</p>')
     ld = itemlist_ld(h1, site.base + path, items, lambda p: place_ld(p, "Playground" if p.get("g") == "park_play" else "LocalBusiness"))
+    if site.dong_grouped:
+        body.append('<h2>통합 현황 — 개별 페이지 없이 이 목록에서 확인</h2>')
+        body.append('<p class="note">인구 3만 미만이거나 병의원·약국이 5곳 미만인 동네는 개별 페이지를 만들지 않고, '
+                    '아래처럼 이 통합 현황에서 수록 내용을 함께 보여줍니다.</p>')
+        body.append('<ul class="list">')
+        for nm, d in site.dong_grouped.items():
+            b = dong_buckets(d)
+            bits = []
+            if b["clinic"] or b["pharm"]:
+                bits.append(f"병의원·약국 {fmt(len(b['clinic']) + len(b['pharm']))}")
+            if b["mart"]:
+                bits.append(f"마트·편의 {fmt(len(b['mart']))}")
+            if b["park"]:
+                bits.append(f"놀이터·키즈 {fmt(len(b['park']))}")
+            if d["trips"]:
+                bits.append(f"나들이 {fmt(len(d['trips']))}")
+            why = site.dong_group.get(nm) or ""
+            body.append(f'<li><p class="nm">{esc(nm)}</p>'
+                        + (f'<p class="meta">{esc(" · ".join(bits))}</p>' if bits else '')
+                        + (f'<p class="meta">{esc(why)}</p>' if why else '')
+                        + '</li>')
+        body.append('</ul>')
     return path, title, desc, h1, lead, "\n".join(body), ld
 
 
@@ -1144,6 +1177,28 @@ def build_trip_page(site: Site, tabs: list):
             o["url"] = k["naver"]
         return o
     ld = itemlist_ld(h1, site.base + path, items, tld)
+    if site.dong_grouped:
+        body.append('<h2>통합 현황 — 개별 페이지 없이 이 목록에서 확인</h2>')
+        body.append('<p class="note">인구 3만 미만이거나 병의원·약국이 5곳 미만인 동네는 개별 페이지를 만들지 않고, '
+                    '아래처럼 이 통합 현황에서 수록 내용을 함께 보여줍니다.</p>')
+        body.append('<ul class="list">')
+        for nm, d in site.dong_grouped.items():
+            b = dong_buckets(d)
+            bits = []
+            if b["clinic"] or b["pharm"]:
+                bits.append(f"병의원·약국 {fmt(len(b['clinic']) + len(b['pharm']))}")
+            if b["mart"]:
+                bits.append(f"마트·편의 {fmt(len(b['mart']))}")
+            if b["park"]:
+                bits.append(f"놀이터·키즈 {fmt(len(b['park']))}")
+            if d["trips"]:
+                bits.append(f"나들이 {fmt(len(d['trips']))}")
+            why = site.dong_group.get(nm) or ""
+            body.append(f'<li><p class="nm">{esc(nm)}</p>'
+                        + (f'<p class="meta">{esc(" · ".join(bits))}</p>' if bits else '')
+                        + (f'<p class="meta">{esc(why)}</p>' if why else '')
+                        + '</li>')
+        body.append('</ul>')
     return path, title, desc, h1, lead, "\n".join(body), ld
 
 
@@ -1206,6 +1261,28 @@ def build_event_page(site: Site, tabs: list):
         body.append('<p class="note">이 사이트에는 해당 자료가 아직 없습니다.</p>')
     with_dates = [e for e in items if parse_period(e.get("period"))[0]]
     ld = itemlist_ld(h1, site.base + path, with_dates, event_ld)
+    if site.dong_grouped:
+        body.append('<h2>통합 현황 — 개별 페이지 없이 이 목록에서 확인</h2>')
+        body.append('<p class="note">인구 3만 미만이거나 병의원·약국이 5곳 미만인 동네는 개별 페이지를 만들지 않고, '
+                    '아래처럼 이 통합 현황에서 수록 내용을 함께 보여줍니다.</p>')
+        body.append('<ul class="list">')
+        for nm, d in site.dong_grouped.items():
+            b = dong_buckets(d)
+            bits = []
+            if b["clinic"] or b["pharm"]:
+                bits.append(f"병의원·약국 {fmt(len(b['clinic']) + len(b['pharm']))}")
+            if b["mart"]:
+                bits.append(f"마트·편의 {fmt(len(b['mart']))}")
+            if b["park"]:
+                bits.append(f"놀이터·키즈 {fmt(len(b['park']))}")
+            if d["trips"]:
+                bits.append(f"나들이 {fmt(len(d['trips']))}")
+            why = site.dong_group.get(nm) or ""
+            body.append(f'<li><p class="nm">{esc(nm)}</p>'
+                        + (f'<p class="meta">{esc(" · ".join(bits))}</p>' if bits else '')
+                        + (f'<p class="meta">{esc(why)}</p>' if why else '')
+                        + '</li>')
+        body.append('</ul>')
     return path, title, desc, h1, lead, "\n".join(body), ld
 
 
@@ -1335,6 +1412,28 @@ def build_deal_page(site: Site, tabs: list):
             o["description"] = b["desc"]
         return o
     ld = itemlist_ld(h1, site.base + path, brands, dld)
+    if site.dong_grouped:
+        body.append('<h2>통합 현황 — 개별 페이지 없이 이 목록에서 확인</h2>')
+        body.append('<p class="note">인구 3만 미만이거나 병의원·약국이 5곳 미만인 동네는 개별 페이지를 만들지 않고, '
+                    '아래처럼 이 통합 현황에서 수록 내용을 함께 보여줍니다.</p>')
+        body.append('<ul class="list">')
+        for nm, d in site.dong_grouped.items():
+            b = dong_buckets(d)
+            bits = []
+            if b["clinic"] or b["pharm"]:
+                bits.append(f"병의원·약국 {fmt(len(b['clinic']) + len(b['pharm']))}")
+            if b["mart"]:
+                bits.append(f"마트·편의 {fmt(len(b['mart']))}")
+            if b["park"]:
+                bits.append(f"놀이터·키즈 {fmt(len(b['park']))}")
+            if d["trips"]:
+                bits.append(f"나들이 {fmt(len(d['trips']))}")
+            why = site.dong_group.get(nm) or ""
+            body.append(f'<li><p class="nm">{esc(nm)}</p>'
+                        + (f'<p class="meta">{esc(" · ".join(bits))}</p>' if bits else '')
+                        + (f'<p class="meta">{esc(why)}</p>' if why else '')
+                        + '</li>')
+        body.append('</ul>')
     return path, title, desc, h1, lead, "\n".join(body), ld
 
 
@@ -1382,7 +1481,8 @@ def dong_buckets(d) -> dict:
 def build_dong_index(site: Site):
     path = "guide/dong/"
     n = len(site.dongs)
-    tot = sum(len(d["places"]) + len(d["parks"]) + len(d["trips"]) for d in site.dongs.values())
+    tot = sum(len(d["places"]) + len(d["parks"]) + len(d["trips"])
+              for d in list(site.dongs.values()) + list(site.dong_grouped.values()))
     title = f"{site.label} 동·읍·면별 생활정보 {fmt(n)}곳 — 병원·약국·마트·놀이터·버스 | {site.label} 생활정보"
     desc = (f"{site.label} {n}개 동·읍·면의 병원·약국·마트·편의점·놀이터·키즈카페·아이 나들이와 주변 버스 정류장을 "
             f"동네별로 나눠 정리했습니다. 사는 동네 이름을 누르면 이름·주소·전화·영업시간을 한 번에 볼 수 있습니다.")
@@ -1423,6 +1523,28 @@ def build_dong_index(site: Site):
                         for nm, d in site.dongs.items()],
         },
     ]
+    if site.dong_grouped:
+        body.append('<h2>통합 현황 — 개별 페이지 없이 이 목록에서 확인</h2>')
+        body.append('<p class="note">인구 3만 미만이거나 병의원·약국이 5곳 미만인 동네는 개별 페이지를 만들지 않고, '
+                    '아래처럼 이 통합 현황에서 수록 내용을 함께 보여줍니다.</p>')
+        body.append('<ul class="list">')
+        for nm, d in site.dong_grouped.items():
+            b = dong_buckets(d)
+            bits = []
+            if b["clinic"] or b["pharm"]:
+                bits.append(f"병의원·약국 {fmt(len(b['clinic']) + len(b['pharm']))}")
+            if b["mart"]:
+                bits.append(f"마트·편의 {fmt(len(b['mart']))}")
+            if b["park"]:
+                bits.append(f"놀이터·키즈 {fmt(len(b['park']))}")
+            if d["trips"]:
+                bits.append(f"나들이 {fmt(len(d['trips']))}")
+            why = site.dong_group.get(nm) or ""
+            body.append(f'<li><p class="nm">{esc(nm)}</p>'
+                        + (f'<p class="meta">{esc(" · ".join(bits))}</p>' if bits else '')
+                        + (f'<p class="meta">{esc(why)}</p>' if why else '')
+                        + '</li>')
+        body.append('</ul>')
     return path, title, desc, h1, lead, "\n".join(body), ld
 
 
@@ -1610,6 +1732,28 @@ def build_dong_page(site: Site, nm: str):
                           "url": site.base + f"guide/{k}/"} for k in site.present()],
         },
     ]
+    if site.dong_grouped:
+        body.append('<h2>통합 현황 — 개별 페이지 없이 이 목록에서 확인</h2>')
+        body.append('<p class="note">인구 3만 미만이거나 병의원·약국이 5곳 미만인 동네는 개별 페이지를 만들지 않고, '
+                    '아래처럼 이 통합 현황에서 수록 내용을 함께 보여줍니다.</p>')
+        body.append('<ul class="list">')
+        for nm, d in site.dong_grouped.items():
+            b = dong_buckets(d)
+            bits = []
+            if b["clinic"] or b["pharm"]:
+                bits.append(f"병의원·약국 {fmt(len(b['clinic']) + len(b['pharm']))}")
+            if b["mart"]:
+                bits.append(f"마트·편의 {fmt(len(b['mart']))}")
+            if b["park"]:
+                bits.append(f"놀이터·키즈 {fmt(len(b['park']))}")
+            if d["trips"]:
+                bits.append(f"나들이 {fmt(len(d['trips']))}")
+            why = site.dong_group.get(nm) or ""
+            body.append(f'<li><p class="nm">{esc(nm)}</p>'
+                        + (f'<p class="meta">{esc(" · ".join(bits))}</p>' if bits else '')
+                        + (f'<p class="meta">{esc(why)}</p>' if why else '')
+                        + '</li>')
+        body.append('</ul>')
     return path, title, desc, h1, lead, "\n".join(body), ld
 
 
@@ -1852,6 +1996,28 @@ def build_bus_page(site: Site, tabs: list):
     ld = breadcrumb_ld(site, [(f"{site.label} 생활정보", site.base),
                               ("생활정보 가이드", site.base + "guide/"),
                               ("버스노선표", site.base + path)])
+    if site.dong_grouped:
+        body.append('<h2>통합 현황 — 개별 페이지 없이 이 목록에서 확인</h2>')
+        body.append('<p class="note">인구 3만 미만이거나 병의원·약국이 5곳 미만인 동네는 개별 페이지를 만들지 않고, '
+                    '아래처럼 이 통합 현황에서 수록 내용을 함께 보여줍니다.</p>')
+        body.append('<ul class="list">')
+        for nm, d in site.dong_grouped.items():
+            b = dong_buckets(d)
+            bits = []
+            if b["clinic"] or b["pharm"]:
+                bits.append(f"병의원·약국 {fmt(len(b['clinic']) + len(b['pharm']))}")
+            if b["mart"]:
+                bits.append(f"마트·편의 {fmt(len(b['mart']))}")
+            if b["park"]:
+                bits.append(f"놀이터·키즈 {fmt(len(b['park']))}")
+            if d["trips"]:
+                bits.append(f"나들이 {fmt(len(d['trips']))}")
+            why = site.dong_group.get(nm) or ""
+            body.append(f'<li><p class="nm">{esc(nm)}</p>'
+                        + (f'<p class="meta">{esc(" · ".join(bits))}</p>' if bits else '')
+                        + (f'<p class="meta">{esc(why)}</p>' if why else '')
+                        + '</li>')
+        body.append('</ul>')
     return path, title, desc, h1, lead, "\n".join(body), ld
 
 

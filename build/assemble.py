@@ -20,6 +20,7 @@ def main():
     extra = load('/places_extra.json')
     epanel = load('/extra_panel.json')
     kids = load('/kids_sel.json')
+    kpanel = load('/kids_panel.json') if __import__('os').path.exists(RAW + '/kids_panel.json') else {}
     events = load('/events.json')
     dmaster = load('/deals_master.json')
     bstores = load('/brand_stores.json')
@@ -95,14 +96,23 @@ def main():
     K = []
     for k in kids:
         band = k['_band']
-        fee = (k.get('fee') or '').strip() or '요금 확인 필요'
+        fee = (k.get('fee') or '').strip()
+        if fee in ('확인 안내', '확인 필요', '확인', '요금 확인', '이용료 확인'):
+            fee = '요금 확인 필요'
+        fee = fee or '요금 확인 필요'
         fee = fee.replace('무료주차', '').strip()
-        hours = (k.get('hours') or '').strip() or '운영시간 확인 필요'
+        hours = (k.get('hours') or '').strip()
+        if hours in ('확인 안내', '확인 필요', '확인', '운영시간 확인'):
+            hours = '운영시간 확인 필요'
+        hours = hours or '운영시간 확인 필요'
         age = (k.get('age') or '').strip()
         if not age:
             age = {'theme': '전체', 'museum': '초등 이상', 'nature': '전체', 'water': '전체',
                    'camp': '초등 이상', 'history': '전체', 'etc': '전체'}.get(k.get('kt'), '전체')
         desc = (k.get('desc') or '').strip() or f"{k.get('region') or '서울'}의 {k['n']}."
+        kp = kpanel.get(str(k['n']) + str(round(k['lat'], 4))) or {}
+        if kp.get('hours'):
+            hours = kp['hours']
         K.append({
             'n': k['n'], 'region': k.get('region') or '서울', 'min': int(k['_min']),
             'km': round(_km(k['lat'], k['lng']), 1), 'band': band,
@@ -180,6 +190,13 @@ def main():
             'n_event': len(EV), 'n_deal': len(brands),
             'months': ['2026-12', '2027-01', '2027-02'],
             'updated': '2026-12-13', 'events_updated': '2026-12-13',
+            'dong_group': {
+                '압구정동': '주민등록 인구 25,226명(2026-11) · 인구 3만 미만',
+                '청담동': '주민등록 인구 26,390명(2026-11) · 인구 3만 미만',
+                '수서동': '주민등록 인구 13,347명(2026-11) · 인구 3만 미만',
+                '율현동': '세곡동 행정동 일부(약 3천 명) · 인구 3만 미만',
+                '자곡동': '세곡동 행정동 일부(약 1만 명) · 인구 3만 미만',
+            },
         },
     }
     js = json.dumps(DATA, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
