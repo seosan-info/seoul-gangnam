@@ -212,9 +212,45 @@ def _extract_array(src: str, varname: str):
     return None
 
 
+def load_site_data_file(repo: Path) -> dict | None:
+    """index.html 이 `const DATA = window.SITE_DATA` 로 바뀐 사이트(대용량 경량화)는
+    data/site.js 의 window.SITE_DATA = {...} 를 읽어 DATA 로 쓴다."""
+    f = repo / "data" / "site.js"
+    if not f.is_file():
+        return None
+    js = f.read_text(encoding="utf-8")
+    i = js.index("{", js.index("SITE_DATA"))
+    depth = 0
+    instr = False
+    esc_ = False
+    for j in range(i, len(js)):
+        c = js[j]
+        if instr:
+            if esc_:
+                esc_ = False
+            elif c == "\\":
+                esc_ = True
+            elif c == '"':
+                instr = False
+            continue
+        if c == '"':
+            instr = True
+        elif c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                return json.loads(js[i : j + 1])
+    return None
+
+
 def load_data(repo: Path) -> dict:
     src = (repo / "index.html").read_text(encoding="utf-8")
-    data = _extract_object(src)
+    data = None
+    if "const DATA = window.SITE_DATA" in src:
+        data = load_site_data_file(repo)
+    if data is None:
+        data = _extract_object(src)
     # 병의원 데이터가 별도 파일로 분리된 사이트(iksan, jeongeup 등) 병합
     for m in re.finditer(r'<script src="([^"]*data-[^"]+\.js)"', src):
         f = repo / m.group(1)
@@ -595,6 +631,10 @@ nav.toc b{display:block;font-size:12px;color:var(--muted);margin:0 0 6px;font-we
 nav.toc ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 nav.toc a{display:inline-block;padding:5px 10px;border-radius:999px;background:var(--green-s);
 text-decoration:none;font-size:12.5px;font-weight:700;color:var(--green-d)}
+nav.toc .pgcur{display:inline-block;padding:5px 10px;border-radius:999px;background:var(--green-d);
+font-size:12.5px;font-weight:700;color:#fff}
+nav.pager{margin:0 0 16px}
+nav.pager b{font-size:12.5px;color:var(--ink2)}
 h2{font-size:17px;margin:26px 0 8px;padding-top:8px;border-top:1px solid var(--line);word-break:keep-all}
 h2 .n{font-size:13px;font-weight:700;color:var(--gold);margin-left:4px}
 h3{font-size:14.5px;margin:16px 0 6px;color:var(--ink2);word-break:keep-all}
@@ -1015,10 +1055,51 @@ TAB_INTRO = {
 }
 
 
+# ── 대용량 목록 쪽 나누기 ─────────────────────────────────
+# 병의원·약국이 1,500건을 넘으면 한 HTML 이 2MB 를 넘어 검색 로봇이 잘라 읽는다.
+# 1,600건씩 나눠 /guide/hospital/ · /guide/hospital/2/ … 로 만들고 위·아래에 쪽 이동을 단다.
+GUIDE_PAGE_SIZE = 1600          # 실측 약 850B/건 → 쪽당 약 1.36MB
+GUIDE_PAGE_TARGET_BYTES = 1_600_000
+
+
+def _chunk(items, size):
+    if not items:
+        return [[]]
+    return [items[i:i + size] for i in range(0, len(items), size)]
+
+
+def pager_html(idx: int, total: int, label: str, total_items: int = 0) -> str:
+    """목록이 여러 쪽이면 위·아래에 붙는 쪽 이동(이전 쪽 · 번호 · 다음 쪽)."""
+    if total < 2:
+        return ""
+
+    def href(k):
+        if k == idx:
+            return None
+        if idx == 1:
+            return f"{k}/"
+        return "../" if k == 1 else f"../{k}/"
+
+    li = []
+    for k in range(1, total + 1):
+        h = href(k)
+        if h is None:
+            li.append(f'<li><span class="pgcur" aria-current="page">{k}</span></li>')
+        else:
+            li.append(f'<li><a href="{h}">{k}</a></li>')
+    prev = f'<li><a href="{href(idx - 1)}">← 이전 쪽</a></li>' if idx > 1 else ""
+    nxt = f'<li><a href="{href(idx + 1)}">다음 쪽 →</a></li>' if idx < total else ""
+    return (f'<nav class="toc pager" aria-label="{esc(label)} 쪽 이동">'
+            f'<b>{esc(label)} {fmt(total_items or total)}곳을 {total}쪽에 나눠 실었습니다 — {idx}쪽</b>'
+            f'<ul>{prev}{"".join(li)}{nxt}</ul></nav>')
+
+
 def build_places_page(site: Site, tabs: list, key: str):
-    path = f"guide/{key}/"
+    """목록 페이지 — 1,600건이 넘으면 여러 쪽으로 나눠 만든다(쪽마다 2MB 이하)."""
+    pages_note = ""
     if key == "hospital":
         items = site.clinic + site.pharm
+        sec_kr = "병의원·약국"
         title = f"{site.label} 야간병원·휴일 문 여는 병원·소아과·약국 ({fmt(len(items))}곳) | {site.label} 생활정보"
         desc = (
             f"{site.label} 야간·휴일 문 여는 병원과 소아과·약국 총 {fmt(len(items))}곳(병원·의원 {fmt(len(site.clinic))}곳, 약국 {fmt(len(site.pharm))}곳)의 이름·주소·전화·진료시간을 정리했습니다. "
@@ -1026,15 +1107,13 @@ def build_places_page(site: Site, tabs: list, key: str):
         )
         h1 = f"{site.label} 병의원·약국 전체 목록 ({fmt(len(items))}곳)"
         lead = f"{site.label}에서 진료 가능한 병원·의원 {fmt(len(site.clinic))}곳과 약국 {fmt(len(site.pharm))}곳입니다. 진료과목과 동네, 진료시간을 함께 적었습니다."
-        sections = []
-        if site.clinic:
-            sections.append(("clinic", f"병원·의원", len(site.clinic), by_sub(site.clinic)))
-        if site.pharm:
-            sections.append(("pharm", f"약국", len(site.pharm), by_sub(site.pharm)))
+        secs = [("clinic", "병원·의원", site.clinic), ("pharm", "약국", site.pharm)]
+        groupfn = by_sub
         itemfn = lambda p: place_ld(p, "MedicalClinic" if p.get("g") == "clinic" else "Pharmacy")
     else:
         items = site.mart if key == "mart" else site.sports
         kind_kr = "마트·편의점" if key == "mart" else "운동·체육 시설"
+        sec_kr = kind_kr
         title = (f"{site.label} 대형마트 휴무일·동네 마트·편의점 ({fmt(len(items))}곳) | {site.label} 생활정보"
                  if key == "mart" else
                  f"{site.label} 헬스장·요가·수영·태권도·공공체육시설 ({fmt(len(items))}곳) | {site.label} 생활정보")
@@ -1047,28 +1126,63 @@ def build_places_page(site: Site, tabs: list, key: str):
             desc = (f"{site.label} 헬스장·PT·요가·필라테스·골프·태권도·공공체육시설 {fmt(len(items))}곳의 이름·주소·전화·운영시간을 정리했습니다.")
             h1 = f"{site.label} 운동·체육 시설 전체 목록 ({fmt(len(items))}곳)"
             lead = f"{site.label}의 헬스·요가·골프·태권도·공공체육 시설 {fmt(len(items))}곳입니다. 수강·이용 전에 전화로 확인하세요."
-        sections = [(key, kind_kr, len(items), by_g(items))]
+        secs = [(key, kind_kr, items)]
+        groupfn = by_g
         itemfn = lambda p: place_ld(p, "HealthClub" if key == "sports" else "Store")
-    body = []
-    if not items:
-        body.append('<p class="note">이 사이트에는 해당 자료가 아직 없습니다.</p>')
-    body.append(dong_chips(site, items, "../dong/"))
-    facts = []
-    for sid, sec_name, cnt, groups in sections:
-        body.append(f'<h2>{esc(sec_name)} <span class="n">{fmt(cnt)}곳</span></h2>')
-        only = list(groups.items())
-        skip_h3 = len(only) == 1 and only[0][0] == sec_name
-        for gname, arr in only:
-            if not skip_h3:
-                body.append(f'<h3>{esc(gname)} <span class="n">{fmt(len(arr))}곳</span></h3>')
-            body.append('<ul class="list">')
-            for p in arr:
-                body.append(place_li_dong(site, p))
-            body.append("</ul>")
-    ld = itemlist_ld(h1, site.base + path, items, itemfn)
-    main = "\n".join(body)
-    return path, title, desc, h1, lead, main, ld
 
+    pages = _chunk(items, GUIDE_PAGE_SIZE)
+    total_pages = len(pages)
+    out = []
+    offset = 0
+    for idx, chunk in enumerate(pages, 1):
+        path = f"guide/{key}/" if idx == 1 else f"guide/{key}/{idx}/"
+        depth = 2 if idx == 1 else 3
+        dong_prefix = "../" * (depth - 1) + "dong/"
+        ids = {id(p) for p in chunk}
+        if total_pages == 1:
+            p_title, p_desc, p_h1, p_lead = title, desc, h1, lead
+        elif idx == 1:
+            p_title = title
+            p_desc = desc + f" 전체 {fmt(len(items))}곳을 {total_pages}쪽에 나눠 실었습니다. 지금은 1쪽입니다."
+            p_h1 = h1
+            p_lead = lead + f" 전체 {total_pages}쪽 가운데 1쪽입니다."
+        else:
+            start, end = offset + 1, offset + len(chunk)
+            p_title = (f"{site.label} {sec_kr} 목록 {idx}쪽 ({fmt(len(items))}곳 중 "
+                       f"{fmt(start)}~{fmt(end)}) | {site.label} 생활정보")
+            p_desc = (f"{site.label} {sec_kr} {fmt(len(items))}곳 가운데 {fmt(start)}~{fmt(end)}번째 "
+                      f"{fmt(len(chunk))}곳의 이름·주소·전화·영업시간을 정리했습니다.")
+            p_h1 = f"{h1} — {idx}/{total_pages}쪽"
+            p_lead = (f"전체 {fmt(len(items))}곳 중 {fmt(start)}번째부터 {fmt(end)}번째까지 "
+                      f"{fmt(len(chunk))}곳입니다.")
+        body = []
+        pg = pager_html(idx, total_pages, sec_kr, len(items))
+        if not items:
+            body.append('<p class="note">이 사이트에는 해당 자료가 아직 없습니다.</p>')
+        if pg:
+            body.append(pg)
+        body.append(dong_chips(site, chunk, dong_prefix))
+        for sid, sec_name, full in secs:
+            sel = [p for p in full if id(p) in ids]
+            if not sel:
+                continue
+            groups = groupfn(sel)
+            body.append(f'<h2>{esc(sec_name)} <span class="n">{fmt(len(sel))}곳</span></h2>')
+            only = list(groups.items())
+            skip_h3 = len(only) == 1 and only[0][0] == sec_name
+            for gname, arr in only:
+                if not skip_h3:
+                    body.append(f'<h3>{esc(gname)} <span class="n">{fmt(len(arr))}곳</span></h3>')
+                body.append('<ul class="list">')
+                for p in arr:
+                    body.append(place_li_dong(site, p, dong_prefix))
+                body.append("</ul>")
+        if pg:
+            body.append(pg)
+        ld = itemlist_ld(p_h1, site.base + path, chunk, itemfn)
+        out.append((path, p_title, p_desc, p_h1, p_lead, "\n".join(body), ld))
+        offset += len(chunk)
+    return out
 
 def build_kids_page(site: Site, tabs: list):
     path = "guide/kids/"
@@ -1150,16 +1264,24 @@ def build_trip_page(site: Site, tabs: list):
             if k.get("desc"):
                 out.append(f'<p class="desc">{esc(k["desc"])}</p>')
             links = []
+            src_note = ""
             if k.get("naver"):
                 links.append(f'<a href="{esc(k["naver"])}" target="_blank" rel="nofollow noopener">네이버지도</a>')
             if k.get("kakao"):
                 links.append(f'<a href="{esc(k["kakao"])}" target="_blank" rel="nofollow noopener">카카오맵</a>')
             if k.get("src"):
                 s0 = k["src"][0] if isinstance(k["src"], list) and k["src"] else None
-                if s0:
-                    links.append(f'<a href="{esc(s0)}" target="_blank" rel="nofollow noopener">공식 안내</a>')
+                if isinstance(s0, str) and s0.strip():
+                    u = s0.strip()
+                    # 출처가 URL 이 아니면(자료 출처 이름만 있는 경우) 링크 대신 글자로 남긴다 — 404 방지
+                    if re.match(r"^https?://", u, re.I):
+                        links.append(f'<a href="{esc(u)}" target="_blank" rel="nofollow noopener">공식 안내</a>')
+                    else:
+                        src_note = u
             if links:
                 out.append('<p class="links">' + "".join(links) + "</p>")
+            if src_note:
+                out.append(f'<p class="meta">출처: {esc(src_note)}</p>')
             out.append("</li>")
             body.append("\n".join(out))
         body.append("</ul>")
@@ -2277,11 +2399,11 @@ def main():
     built = []
     built.append(build_guide_home(site, tabs))
     if site.tabs["hospital"]:
-        built.append(build_places_page(site, tabs, "hospital"))
+        built.extend(build_places_page(site, tabs, "hospital"))
     if site.tabs["mart"]:
-        built.append(build_places_page(site, tabs, "mart"))
+        built.extend(build_places_page(site, tabs, "mart"))
     if site.tabs["sports"]:
-        built.append(build_places_page(site, tabs, "sports"))
+        built.extend(build_places_page(site, tabs, "sports"))
     if site.tabs["kids"]:
         built.append(build_kids_page(site, tabs))
     if site.tabs["trip"]:
