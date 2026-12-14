@@ -3579,7 +3579,7 @@ const NSTOP = {
   sel: null, denied: false, all: null
 };
 const NS_DEF = { lat: 37.5172, lng: 127.0473 };   /* 강남구청 — 위치를 못 받을 때 */
-const NS_CITY = "1000";                          /* 서울시 코드(국토부 TAGO 서울 시내버스 미제공 — 정류장 도착정보는 카카오맵·서울시 버스정보로 안내) */
+const NS_CITY = "11";                            /* 서울특별시 코드 (1000=무효 오기 수정 2026-12-14). TAGO 서울 시내버스 미제공 — 정류장 도착정보는 카카오맵·서울시 버스정보로 안내 */
 const NS_DEF_LABEL = '강남구청';
 /* 주요 거점 칩 — 화면에는 알기 쉬운 이름을, 조회에는 TAGO 정류장 이름을 쓴다 */
 const NS_HUBS = [
@@ -4821,7 +4821,7 @@ function bmOpen(no){
 }
 /* 정적 routes.json에 없는 노선 → TAGO에서 정류장·방향을 즉석 조회 (111·732 등) */
 const BM_API = 'https://seosan-bus.aitalk-private.workers.dev/'
-const BM_CITY = "31020";   /* 국토부 TAGO · 강남구 */;
+const BM_CITY = "11";   /* 국토부 TAGO · 서울특별시 (31020=성남 오기 수정 2026-12-14) */;
 function bmTago(p){
   return fetch(BM_API + '?path=' + (/[?&]cityCode=/.test(p) ? p : (p + '&cityCode=' + BM_CITY)) + '&_=' + Date.now(), { cache: 'no-store' })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
