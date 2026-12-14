@@ -1,7 +1,11 @@
 # -*- coding: utf-8 -*-
 """강남구 DATA 조립 — index.template.html → index.html"""
 import json, re, sys
+from pathlib import Path
 from urllib.parse import quote
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from split_parts import write_parts  # noqa: E402  데이터 분할 저장(각 파일 2MB 이하)
 
 ROOT = '/workspace/work/seoul-gangnam'
 RAW = ROOT + '/raw'
@@ -199,7 +203,9 @@ def main():
             },
         },
     }
-    js = json.dumps(DATA, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+    # 데이터는 data/ 로 나눠 쓴다 — index.html 은 그 파일들을 불러 window.SITE_DATA 로 합친다.
+    # (한 파일이 2MB 를 넘으면 검색로봇이 중간에서 끊어 읽어 뒤쪽 데이터를 못 본다)
+    parts = write_parts(Path(ROOT + '/data'), DATA)
 
     tpl = open(TPL, encoding='utf-8').read()
     n_place = len(places)
@@ -219,13 +225,14 @@ def main():
     html = tpl
     for k, v in rep.items():
         html = html.replace(k, v)
-    assert '__DATA__' in html
-    html = html.replace('const DATA = __DATA__;', 'const DATA = ' + js + ';')
+    assert 'const DATA = window.SITE_DATA;' in html, 'index.template.html 의 DATA 줄이 바뀌었습니다'
     # BUS 주입
     html = re.sub(r'const BUS = \{.*?\};', 'const BUS = ' + json.dumps(bus, ensure_ascii=False, separators=(',', ':')) + ';', html, count=1, flags=re.S)
     html = html.replace('const TERM_ROUTES = [];', 'const TERM_ROUTES = [];', 1)
     open(OUT, 'w', encoding='utf-8').write(html)
     print('index.html', len(html), 'places', n_place, 'kids', len(K), 'events', len(EV), 'brands', len(brands), 'routes', len(city))
+    for name, size, cnt in parts:
+        print(f'data/{name:<12} {size:>9,} bytes  {cnt:>5,}건')
 
 
 def _km(lat, lng):

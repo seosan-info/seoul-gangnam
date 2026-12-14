@@ -212,14 +212,10 @@ def _extract_array(src: str, varname: str):
     return None
 
 
-def load_site_data_file(repo: Path) -> dict | None:
-    """index.html 이 `const DATA = window.SITE_DATA` 로 바뀐 사이트(대용량 경량화)는
-    data/site.js 의 window.SITE_DATA = {...} 를 읽어 DATA 로 쓴다."""
-    f = repo / "data" / "site.js"
-    if not f.is_file():
-        return None
-    js = f.read_text(encoding="utf-8")
-    i = js.index("{", js.index("SITE_DATA"))
+def _scan_json(js: str, i: int) -> str:
+    """i 위치의 '{' 또는 '[' 에서 시작하는 JSON 덩어리를 문자열로 돌려준다."""
+    open_c = js[i]
+    close_c = "}" if open_c == "{" else "]"
     depth = 0
     instr = False
     esc_ = False
@@ -235,13 +231,51 @@ def load_site_data_file(repo: Path) -> dict | None:
             continue
         if c == '"':
             instr = True
-        elif c == "{":
+        elif c == open_c:
             depth += 1
-        elif c == "}":
+        elif c == close_c:
             depth -= 1
             if depth == 0:
-                return json.loads(js[i : j + 1])
-    return None
+                return js[i : j + 1]
+    raise ValueError("JSON 덩어리 끝을 찾지 못했습니다")
+
+
+def load_site_data_file(repo: Path) -> dict | None:
+    """index.html 이 `const DATA = window.SITE_DATA` 로 바뀐 사이트(대용량 경량화)는
+    data/site.js 의 window.SITE_DATA = {...} 를 DATA 로 쓴다.
+
+    2026-12-14 부터 데이터를 파일마다 2MB 이하로 나누므로(강남 등), index.html 의
+    script 태그 순서대로 data/places-N.js 의 window.SITE_PLACES_N 배열을 이어 붙인다.
+    한 파일짜리 site.js(places 포함)도 그대로 읽는다."""
+    idx = repo / "index.html"
+    page = idx.read_text(encoding="utf-8") if idx.is_file() else ""
+    files = re.findall(r'<script src="(\./data/(?:site|places-\d+)\.js)"></script>', page)
+    if not files:
+        files = ["./data/site.js"] if (repo / "data" / "site.js").is_file() else []
+    data = None
+    places: list = []
+    for rel in files:
+        f = repo / rel[2:]
+        if not f.is_file():
+            continue
+        js = f.read_text(encoding="utf-8")
+        m = re.search(r"window\.(SITE_DATA|SITE_PLACES_\d+)\s*=\s*([\[{])", js)
+        if not m:
+            continue
+        val = json.loads(_scan_json(js, m.start(2)))
+        if m.group(1) == "SITE_DATA":
+            if isinstance(val, dict):
+                data = dict(val)
+                if isinstance(val.get("places"), list):
+                    places = val["places"]      # 분할 전 한 파일짜리 site.js 와 호환
+        elif isinstance(val, list):
+            places += val
+    if data is None and not places:
+        return None
+    data = data or {}
+    if places:
+        data["places"] = places
+    return data
 
 
 def load_data(repo: Path) -> dict:

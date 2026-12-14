@@ -23,8 +23,10 @@
 
 ## 파일
 
-- `index.html` — 빌드 산출물(데이터 내장, 약 5.2MB)
-- `index.template.html` — 템플릿(`const DATA = __DATA__;`, `const BUS = …`)
+- `index.html` — 빌드 산출물(약 365KB, 데이터는 `data/`에서 불러 쓴다)
+- `index.template.html` — 템플릿(`const DATA = window.SITE_DATA;`, `const BUS = …`)
+- `data/site.js` — kids·parks·events·deals·bus·meta (약 1.28MB, `window.SITE_DATA`)
+- `data/places-1.js` … `data/places-4.js` — 병의원·약국·마트·운동·놀이터 6,063곳을 나눈 파일(각 1.4MB, `window.SITE_PLACES_N`). 한 파일이 2MB를 넘으면 검색로봇이 중간에서 끊어 읽어(2026-12-14) 나눴고, `build/split_parts.py`가 다시 만든다
 - `guide/` — 정적 SEO 페이지 19개(`/guide/` 9쪽 + 동별 9쪽 + `/guide/dong/` 통합 현황 5개 동), `sitemap.xml`
 - `banner.jpg` · `og.jpg` — 강남 도심(코엑스·봉은사·한강) 수채화풍 일러스트(생성 이미지)
 - `sw.js` · `manifest.json` · 아이콘 — 홈 화면 추가용
@@ -45,7 +47,7 @@ python3 build/kids_pool.py && python3 build/kids_build.py   # 나들이 3시간�
 python3 build/build_events.py                # 축제·공연·전시
 python3 build/deals_harvest.py               # 할인 브랜드 강남구 매장
 python3 build/bus_harvest.py                 # 강남구 경유 버스노선
-python3 build/assemble.py                    # → index.html
+python3 build/assemble.py                    # → index.html + data/site.js · data/places-N.js
 python3 tools/gen_guide.py                   # → guide/ · sitemap.xml
 LD_LIBRARY_PATH=/workspace/work/libs2:/workspace/work/_libs/usr/lib/x86_64-linux-gnu \
   python3 build/verify.py                    # 384/390px · 9탭 · 가이드 · 위치 팝업
