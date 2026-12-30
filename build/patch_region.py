@@ -30,7 +30,7 @@ s = re.sub(r'<meta property="og:title" content=".*?">',
 s = re.sub(r'<meta property="og:description" content=".*?">',
            '<meta property="og:description" content="강남구를 지나는 시내버스·지하철 안내, 야간·휴일 병원·약국·소아과, 아이랑 갈 만한 곳·키즈카페, 축제·공연·전시, 마트 할인까지 한 페이지에.">',
            s, count=1)
-s = s.replace('https://seosan-info.github.io/seongnam/', 'https://seosan-info.github.io/seoul-gangnam/')
+s = s.replace('https://today-local.com/seongnam/', 'https://today-local.com/seoul-gangnam/')
 s = re.sub(r'<meta property="og:site_name" content=".*?">',
            '<meta property="og:site_name" content="강남구 생활정보">', s, count=1)
 s = re.sub(r'<meta property="og:image:alt" content=".*?">',
@@ -44,7 +44,7 @@ s = re.sub(r'<meta name="twitter:description" content=".*?">',
 # ── 허브·지역명 ──
 s = s.replace('경기 통합생활정보', '서울 통합생활정보')
 s = s.replace('/gyeonggi/?me=1', '/seoul/?me=1')
-s = s.replace('https://seosan-info.github.io/gyeonggi/', 'https://seosan-info.github.io/seoul/')
+s = s.replace('https://today-local.com/gyeonggi/', 'https://today-local.com/seoul/')
 s = s.replace('성남시', '강남구').replace('성남', '강남')
 s = s.replace('2026.12.12', '2026.12.13').replace('2026. 12. 12.', '2026. 12. 13.')
 

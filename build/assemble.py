@@ -11,7 +11,7 @@ ROOT = '/workspace/work/seoul-gangnam'
 RAW = ROOT + '/raw'
 TPL = ROOT + '/index.template.html'
 OUT = ROOT + '/index.html'
-SITE = 'https://seosan-info.github.io/seoul-gangnam/'
+SITE = 'https://today-local.com/seoul-gangnam/'
 
 
 def load(p):

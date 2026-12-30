@@ -3,9 +3,9 @@
 서울특별시 강남구(14개 법정동) 생활정보를 한 장에 모은 정적 사이트입니다.
 `seosan-info` 지역 생활정보 공통 구조(9개 탭 · 2026-12-13 슬림 UI · 쿠팡 `intent://` 제거본)를 따릅니다.
 
-- 주소(개통 후): `https://seosan-info.github.io/seoul-gangnam/`
+- 주소(개통 후): `https://today-local.com/seoul-gangnam/`
 - 상단 허브: `/seoul/?me=1` (서울 통합생활정보)
-- 맨 위 띠배너: `https://seosan-info.github.io/hotdeal/` (`data-hotdeal-topbar="1"`)
+- 맨 위 띠배너: `https://today-local.com/hotdeal/` (`data-hotdeal-topbar="1"`)
 
 ## 탭과 수록량 (2026-12-13 기준)
 
